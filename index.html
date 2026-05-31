@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎯 숫자 맞추기 게임 + 최고기록</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  min-height:100vh;
+  display:flex; align-items:center; justify-content:center;
+  background:#0c0c1e;
+  font-family:'Nanum Gothic', sans-serif;
+}
+
+.card {
+  background:rgba(255,255,255,0.07);
+  backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,0.15);
+  border-radius:24px;
+  padding:36px 32px;
+  width:min(460px,92vw);
+  text-align:center;
+  box-shadow:0 20px 60px rgba(0,0,0,0.5);
+}
+
+h1 { font-size:30px; color:#fff; margin-bottom:4px; }
+.subtitle { font-size:13px; color:rgba(255,255,255,0.5); margin-bottom:14px; }
+
+/* 최고기록 배지 */
+.best-badge {
+  display:inline-block;
+  background:rgba(255,215,0,0.12);
+  border:1px solid rgba(255,215,0,0.45);
+  border-radius:999px;
+  padding:6px 20px;
+  color:#ffd700;
+  font-size:14px;
+  font-weight:700;
+  margin-bottom:18px;
+  min-width:170px;
+  transition:background 0.3s;
+}
+.best-badge.flash {
+  animation:badgeFlash 0.5s ease-in-out 4;
+}
+@keyframes badgeFlash {
+  0%,100% { background:rgba(255,215,0,0.12); }
+  50%     { background:rgba(255,215,0,0.55); }
+}
+
+/* 시도 횟수 */
+.stat-box {
+  background:rgba(255,255,255,0.07);
+  border:1px solid rgba(255,255,255,0.1);
+  border-radius:12px;
+  padding:10px;
+  margin-bottom:14px;
+}
+.stat-label { font-size:11px; color:rgba(255,255,255,0.5); margin-bottom:3px; }
+.stat-value {
+  font-size:28px; color:#ffd700; font-weight:800;
+  display:inline-block;
+}
+.stat-value.bump { animation:bump 0.35s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes bump {
+  0%   { transform:scale(1); }
+  40%  { transform:scale(1.7); }
+  70%  { transform:scale(0.9); }
+  100% { transform:scale(1); }
+}
+
+/* 범위 추적기 */
+.range-box {
+  background:rgba(255,255,255,0.05);
+  border:1px solid rgba(255,255,255,0.08);
+  border-radius:12px;
+  padding:10px 14px;
+  margin-bottom:14px;
+}
+.range-label { font-size:11px; color:rgba(255,255,255,0.45); margin-bottom:6px; }
+.range-track {
+  height:8px;
+  background:rgba(255,255,255,0.1);
+  border-radius:99px;
+  position:relative;
+  overflow:hidden;
+}
+.range-fill {
+  position:absolute;
+  top:0; bottom:0;
+  left:0%; right:0%;
+  background:linear-gradient(90deg,#4fc3f7,#e040fb);
+  border-radius:99px;
+  transition:left 0.4s ease, right 0.4s ease;
+}
+.range-nums {
+  display:flex; justify-content:space-between;
+  font-size:12px; margin-top:5px;
+  font-weight:700;
+}
+.range-lo { color:#4fc3f7; }
+.range-hi { color:#ff6b6b; }
+
+/* 입력창 */
+.input-row { display:flex; gap:10px; margin-bottom:12px; }
+
+input[type=number] {
+  flex:1;
+  background:rgba(255,255,255,0.09);
+  border:2px solid rgba(255,255,255,0.18);
+  border-radius:12px;
+  padding:12px 16px;
+  font-size:22px; color:#fff;
+  text-align:center; outline:none;
+  transition:border-color 0.25s, box-shadow 0.25s;
+  -moz-appearance:textfield;
+}
+input[type=number]::-webkit-inner-spin-button { display:none; }
+input[type=number]:focus {
+  border-color:#4fc3f7;
+  box-shadow:0 0 0 3px rgba(79,195,247,0.2);
+}
+input[type=number].wrong { animation:shake 0.3s ease; }
+@keyframes shake {
+  0%,100% { transform:translateX(0); }
+  25%     { transform:translateX(-8px); }
+  75%     { transform:translateX(8px); }
+}
+input:disabled { opacity:0.4; cursor:not-allowed; }
+
+/* 버튼 */
+.btn {
+  padding:12px 20px;
+  border:none; border-radius:12px;
+  font-size:16px; font-weight:700; cursor:pointer;
+  transition:transform 0.15s, box-shadow 0.15s;
+  position:relative; overflow:hidden;
+}
+.btn:active { transform:scale(0.92); }
+
+.btn-check {
+  background:linear-gradient(135deg,#4fc3f7,#0288d1);
+  color:#fff;
+  box-shadow:0 4px 16px rgba(79,195,247,0.35);
+}
+.btn-check:hover:not(:disabled) {
+  transform:translateY(-2px);
+  box-shadow:0 8px 24px rgba(79,195,247,0.5);
+}
+.btn-check:disabled { opacity:0.4; cursor:not-allowed; }
+
+.btn-retry {
+  width:100%; display:none; margin-top:8px;
+  background:linear-gradient(135deg,#ffd700,#ff9800);
+  color:#0c0c1e;
+  box-shadow:0 4px 16px rgba(255,215,0,0.35);
+  font-size:17px;
+}
+.btn-retry.show {
+  display:block;
+  animation:popIn 0.5s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes popIn {
+  from { transform:scale(0.6); opacity:0; }
+  to   { transform:scale(1);   opacity:1; }
+}
+.btn-retry:hover {
+  transform:translateY(-2px);
+  box-shadow:0 8px 24px rgba(255,215,0,0.5);
+}
+
+/* 빛줄기 효과 */
+.btn-check::after, .btn-retry::after {
+  content:'';
+  position:absolute; top:-50%; left:-65%;
+  width:35%; height:200%;
+  background:rgba(255,255,255,0.22);
+  transform:skewX(-22deg);
+  animation:shine 3s ease-in-out infinite;
+}
+.btn-retry::after { animation-delay:1.2s; }
+@keyframes shine {
+  0%,100% { left:-65%; opacity:0; }
+  8%      { opacity:1; }
+  42%     { left:130%; opacity:0; }
+}
+
+/* 힌트 */
+.hint {
+  min-height:56px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:19px; font-weight:700;
+  border-radius:12px; padding:12px 16px;
+  margin-bottom:10px; opacity:0;
+  transition:opacity 0.2s;
+}
+.hint.show { opacity:1; animation:hintPop 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes hintPop {
+  from { transform:scale(0.75) translateY(12px); opacity:0; }
+  to   { transform:none; opacity:1; }
+}
+.hint.bigger  { background:rgba(255,107,107,0.14); color:#ff6b6b; border:1.5px solid rgba(255,107,107,0.3); }
+.hint.smaller { background:rgba(79,195,247,0.12);  color:#4fc3f7; border:1.5px solid rgba(79,195,247,0.3); }
+.hint.correct { background:rgba(100,221,23,0.14);  color:#64dd17; border:1.5px solid rgba(100,221,23,0.35); }
+.hint.error   { background:rgba(255,152,0,0.12);   color:#ff9800; border:1.5px solid rgba(255,152,0,0.3); }
+
+/* 히스토리 칩 */
+.history {
+  display:flex; flex-wrap:wrap; gap:5px;
+  justify-content:center; margin-bottom:8px;
+}
+.chip {
+  font-size:12px; padding:2px 10px;
+  border-radius:999px;
+  animation:chipIn 0.35s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes chipIn {
+  from { transform:scale(0) rotate(-20deg); opacity:0; }
+  to   { transform:none; opacity:1; }
+}
+.chip.bigger  { background:rgba(255,107,107,0.2); color:#ff6b6b; border:1px solid rgba(255,107,107,0.3); }
+.chip.smaller { background:rgba(79,195,247,0.15); color:#4fc3f7; border:1px solid rgba(79,195,247,0.3); }
+.chip.correct { background:rgba(100,221,23,0.2);  color:#64dd17; border:1px solid rgba(100,221,23,0.4); }
+
+/* 별점 */
+.stars      { font-size:22px; letter-spacing:3px; display:none; }
+.star-label { font-size:12px; color:rgba(255,255,255,0.5); margin-top:3px; display:none; }
+
+/* 신기록 팝업 */
+.popup-overlay {
+  display:none; position:fixed; inset:0;
+  background:rgba(0,0,0,0.65);
+  z-index:1000;
+  align-items:center; justify-content:center;
+}
+.popup-overlay.show { display:flex; }
+.popup-box {
+  background:#0c0c1e;
+  border:2px solid #ffd700;
+  border-radius:22px;
+  padding:36px 44px;
+  text-align:center;
+  box-shadow:0 0 50px rgba(255,215,0,0.35), 0 20px 60px rgba(0,0,0,0.7);
+  animation:popIn 0.5s cubic-bezier(0.34,1.56,0.64,1);
+}
+.popup-box .icon  { font-size:52px; margin-bottom:8px; }
+.popup-box h2     { font-size:26px; color:#ffd700; margin-bottom:8px; }
+.popup-box .score { font-size:60px; color:#ffd700; font-weight:900; line-height:1.1; }
+.popup-box p      { color:rgba(255,255,255,0.55); font-size:14px; margin-top:8px; }
+.btn-popup-close {
+  margin-top:22px; padding:11px 30px;
+  border:none; border-radius:999px;
+  background:linear-gradient(135deg,#ffd700,#ff9800);
+  color:#0c0c1e; font-size:16px; font-weight:800; cursor:pointer;
+  transition:transform 0.15s;
+}
+.btn-popup-close:hover { transform:scale(1.05); }
+</style>
+</head>
+<body>
+
+<!-- 신기록 팝업 -->
+<div class="popup-overlay" id="popup">
+  <div class="popup-box">
+    <div class="icon">🏆</div>
+    <h2>신기록!!</h2>
+    <div class="score" id="popupScore"></div>
+    <p>역대 최고 기록이에요! 🎉</p>
+    <button class="btn-popup-close" onclick="closePopup()">최고예요!!</button>
+  </div>
+</div>
+
+<!-- 메인 카드 -->
+<div class="card">
+
+  <h1>🎯 숫자 맞추기</h1>
+  <div class="subtitle">1 ~ 100 사이의 숫자를 맞춰봐요!</div>
+
+  <div class="best-badge" id="bestBadge">🏆 최고기록: -</div>
+
+  <div class="stat-box">
+    <div class="stat-label">🔢 시도 횟수</div>
+    <span class="stat-value" id="tries">0</span>
+  </div>
+
+  <div class="range-box">
+    <div class="range-label">🔍 좁혀진 범위</div>
+    <div class="range-track">
+      <div class="range-fill" id="rangeFill"></div>
+    </div>
+    <div class="range-nums">
+      <span class="range-lo" id="rangeLo">1</span>
+      <span class="range-hi" id="rangeHi">100</span>
+    </div>
+  </div>
+
+  <div class="input-row">
+    <input type="number" id="guess" min="1" max="100" placeholder="숫자 입력..." />
+    <button class="btn btn-check" id="checkBtn" onclick="check()">확인 ✅</button>
+  </div>
+
+  <div class="hint" id="hint"></div>
+
+  <div class="history" id="history"></div>
+
+  <div class="stars"      id="stars"></div>
+  <div class="star-label" id="starLabel"></div>
+
+  <button class="btn btn-retry" id="retryBtn" onclick="init()">🔄 다시 하기!</button>
+
+</div>
+
+<script>
+'use strict';
+
+/* ─── 최고기록 localStorage 키 ─── */
+const BEST_KEY = 'numGame_best';
+
+function getBest() {
+  return parseInt(localStorage.getItem(BEST_KEY) || '9999', 10);
+}
+function saveBest(tries) {
+  localStorage.setItem(BEST_KEY, String(tries));
+}
+
+/* ─── 최고기록 배지 업데이트 ─── */
+function updateBadge() {
+  const b  = getBest();
+  const el = document.getElementById('bestBadge');
+  el.textContent = b === 9999 ? '🏆 최고기록: -' : `🏆 최고기록: ${b}번`;
+}
+
+/* ─── 신기록 처리 ─── */
+function checkBest(tries) {
+  if (tries >= getBest()) return;       // 신기록 아님
+  saveBest(tries);
+  updateBadge();
+
+  // 배지 반짝임
+  const badge = document.getElementById('bestBadge');
+  badge.classList.remove('flash');
+  void badge.offsetWidth;
+  badge.classList.add('flash');
+
+  // 팝업
+  document.getElementById('popupScore').textContent = tries + '번';
+  document.getElementById('popup').classList.add('show');
+}
+
+function closePopup() {
+  document.getElementById('popup').classList.remove('show');
+}
+
+/* ─── 게임 상태 ─── */
+let answer, tries, lo, hi;
+
+/* ─── 초기화 ─── */
+function init() {
+  answer = Math.floor(Math.random() * 100) + 1;
+  tries  = 0;
+  lo     = 1;
+  hi     = 100;
+
+  document.getElementById('tries').textContent      = '0';
+  document.getElementById('rangeLo').textContent     = '1';
+  document.getElementById('rangeHi').textContent     = '100';
+  document.getElementById('rangeFill').style.left   = '0%';
+  document.getElementById('rangeFill').style.right  = '0%';
+  document.getElementById('hint').className          = 'hint';
+  document.getElementById('hint').textContent        = '';
+  document.getElementById('history').innerHTML       = '';
+  document.getElementById('guess').value             = '';
+  document.getElementById('guess').disabled          = false;
+  document.getElementById('checkBtn').disabled       = false;
+  document.getElementById('stars').style.display     = 'none';
+  document.getElementById('starLabel').style.display = 'none';
+  document.getElementById('retryBtn').classList.remove('show');
+
+  updateBadge();
+  document.getElementById('guess').focus();
+}
+
+/* ─── 범위 업데이트 ─── */
+function updateRange(val, dir) {
+  if (dir === 'bigger'  && val >= lo) lo = val + 1;
+  if (dir === 'smaller' && val <= hi) hi = val - 1;
+  document.getElementById('rangeLo').textContent   = lo;
+  document.getElementById('rangeHi').textContent   = hi;
+  document.getElementById('rangeFill').style.left  = `${((lo - 1) / 99) * 100}%`;
+  document.getElementById('rangeFill').style.right = `${((100 - hi) / 99) * 100}%`;
+}
+
+/* ─── 히스토리 칩 ─── */
+function addChip(val, type) {
+  const c = document.createElement('div');
+  c.className   = `chip ${type}`;
+  c.textContent = `${type === 'bigger' ? '↑' : type === 'smaller' ? '↓' : '✓'} ${val}`;
+  document.getElementById('history').appendChild(c);
+}
+
+/* ─── 별점 ─── */
+function showStars(t) {
+  const map = [
+    [1,  '⭐⭐⭐⭐⭐', '🌈 단 1번에?! 전설이에요!!'],
+    [3,  '⭐⭐⭐⭐⭐', '🎊 퍼펙트!! 천재예요!!'],
+    [5,  '⭐⭐⭐⭐',   '🌟 훌륭해요!'],
+    [8,  '⭐⭐⭐',     '😊 잘 했어요!'],
+    [12, '⭐⭐',       '👍 좋아요!'],
+    [999,'⭐',         '💪 포기 안 한 게 최고예요!'],
+  ];
+  const [, s, l] = map.find(([max]) => t <= max);
+  const stEl = document.getElementById('stars');
+  const lbEl = document.getElementById('starLabel');
+  stEl.textContent = s; stEl.style.display = 'block';
+  lbEl.textContent = l; lbEl.style.display = 'block';
+}
+
+/* ─── 정답 확인 ─── */
+function check() {
+  const input  = document.getElementById('guess');
+  const hint   = document.getElementById('hint');
+  const trEl   = document.getElementById('tries');
+  const val    = parseInt(input.value, 10);
+
+  if (isNaN(val) || val < 1 || val > 100) {
+    input.classList.remove('wrong');
+    void input.offsetWidth;
+    input.classList.add('wrong');
+    hint.className   = 'hint error show';
+    hint.textContent = '⚠️ 1~100 사이 숫자를 입력해줘요!';
+    return;
+  }
+
+  tries++;
+  trEl.textContent = tries;
+  trEl.classList.remove('bump');
+  void trEl.offsetWidth;
+  trEl.classList.add('bump');
+
+  if (val === answer) {
+    hint.className   = 'hint correct show';
+    hint.textContent = `🎉 정답! ${tries}번 만에 맞췄어요! 🏆`;
+    addChip(val, 'correct');
+    input.disabled = true;
+    document.getElementById('checkBtn').disabled = true;
+    document.getElementById('retryBtn').classList.add('show');
+    showStars(tries);
+    checkBest(tries);       // ← 최고기록 확인 & 저장
+
+  } else if (val < answer) {
+    hint.className   = 'hint bigger show';
+    hint.textContent = '📈 더 큰 수예요!';
+    updateRange(val, 'bigger');
+    addChip(val, 'bigger');
+
+  } else {
+    hint.className   = 'hint smaller show';
+    hint.textContent = '📉 더 작은 수예요!';
+    updateRange(val, 'smaller');
+    addChip(val, 'smaller');
+  }
+
+  input.value = '';
+  input.focus();
+}
+
+/* ─── 이벤트 ─── */
+document.getElementById('guess').addEventListener('keydown', e => {
+  if (e.key === 'Enter') check();
+});
+
+/* ─── 시작 ─── */
+init();
+</script>
+</body>
+</html>
